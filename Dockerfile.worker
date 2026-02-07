@@ -1,0 +1,24 @@
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
+WORKDIR /app
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY ["src/PaymentService.Worker/PaymentService.Worker.csproj", "src/PaymentService.Worker/"]
+COPY ["src/PaymentService.Application/PaymentService.Application.csproj", "src/PaymentService.Application/"]
+COPY ["src/PaymentService.Infrastructure/PaymentService.Infrastructure.csproj", "src/PaymentService.Infrastructure/"]
+COPY ["src/PaymentService.Core/PaymentService.Core.csproj", "src/PaymentService.Core/"]
+
+RUN dotnet restore "src/PaymentService.Worker/PaymentService.Worker.csproj"
+
+COPY . .
+WORKDIR "/src/src/PaymentService.Worker"
+RUN dotnet build "PaymentService.Worker.csproj" -c Release -o /app/build
+
+FROM build AS publish
+RUN dotnet publish "PaymentService.Worker.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+FROM base AS final
+WORKDIR /app
+COPY --from=publish /app/publish .
+ENTRYPOINT ["dotnet", "PaymentService.Worker.dll"]
